@@ -1,91 +1,137 @@
-/* sw.js — Service Worker «المسلم»  (يُولَّد من _dev/sw.template.js بواسطة _dev/build.py — لا تعدّله يدوياً)
- * سياسة التحديث (واحدة وواضحة):
- *  1) التثبيت لا يكتمل حتى تُنزَّل كل ملفات النسخة الجديدة بنجاح؛ وإلا يبقى القديم سليماً ويُعاد المحاولة لاحقاً.
- *  2) عند التفعيل: تُحذف كاشات الواجهة القديمة فقط (وتبقى كل التنزيلات) ويستولي الـ SW على الصفحات. (إعادة التحميل يتولاها updater.js وحده.)
- *  3) صفحة التنقّل (index.html): الشبكة أولاً (إعادة تحقق دائماً) مع مهلة 3 ثوانٍ ثم نسخة هذا الإصدار نفسه فقط.
- *     لا يُعاد أبداً أي إصدار أقدم (أُزيلت دالة legacyShell التي كانت تُظهر نسخاً قديمة بلا مصحف).
- */
+/* sw.js — Service Worker «المسلم» (إعادة بناء كاملة).
+ * العقد مع بقية الموقع (لا يتغير):
+ *   - tools/build.py يكتب سطرَي BID/CORE تلقائيًا في كل بناء؛ والصفحة تسجّله مرة واحدة من script.js بالمسار ./sw.js
+ *   - updater.js يرسل إليه {type:'skip-waiting'} بعد موافقة المستخدم، ويحذف كاشات muslim-shell-* القديمة عند «التحديث الإجباري».
+ *   - service-worker.js مجرد جسر قديم (importScripts) لمن سُجّل عنده الاسم القديم؛ يبقى كما هو.
+ * السياسة:
+ *  1) كاش واجهة واحد لكل إصدار: muslim-shell-<BID>. التثبيت لا يكتمل إلا إذا نزلت كل ملفات الإصدار سليمة (200 وليست صفحة خطأ)،
+ *     وإلا بقيت النسخة العاملة القديمة كما هي وتُعاد المحاولة لاحقًا. ما لم يتغير (?h= نفسه) يُنسخ من الكاش السابق بلا تنزيل.
+ *  2) التنقّل (HTML): الشبكة أولًا بلا كاش HTTP (مع Navigation Preload) ومهلة 3.5 ث ثم نسخة الإصدار نفسه حصرًا.
+ *  3) التفعيل: تُحذف كاشات الواجهة القديمة فقط. كل كاش آخر (مصحف، أحاديث، أصوات، خطوط، إعدادات، تنزيلات) لا يُمس أبدًا.
+ *  4) لا يُخزَّن أي رد غير 200، ولا الردود المعتمة. المدير (admin*) وملفات الإصدار (version/build/sw) وكل الطلبات الخارجية الديناميكية
+ *     (Supabase وغيرها) تذهب للشبكة مباشرة ولا يعترضها الـ SW. الصوت والفيديو وطلبات Range تُترك للمتصفح.
+ *  5) النسخة الجديدة بعد أول تثبيت تنتظر موافقة المستخدم (زر «تحديث الآن» في updater.js) فلا خلط بين إصدارين أثناء الاستخدام. */
 const BID = '1e91bdb4ee', BT = 1795862262;
 const CACHE = 'muslim-shell-' + BID;
 const FONTS = 'muslim-fonts-v1';
+const SHELL_RE = /^muslim-shell-/;
 const CORE = ["./", "./index.html", "./manifest.json", "./security-hardening.19684275ed.js?h=19684275ed", "./app-config.5438345603.js?h=5438345603", "./radius.9e04d13f54.css?h=9e04d13f54", "./style.6811ad183b.css?h=6811ad183b", "./script.451e714e44.js?h=9d4fd48511", "./assistant-cmd.2559bdf697.js?h=2559bdf697", "./travel.575fe86c2d.js?h=575fe86c2d", "./reciters-nationality.7cebd14c9a.js?h=7cebd14c9a", "./playlist.29cb6d27a9.js?h=29cb6d27a9", "./app107.1f84abe846.css?h=1f84abe846", "./nova.a8cedecdf9.css?h=a8cedecdf9", "./plus.94730487f9.css?h=8fbd04690e", "./adhan-config.6ae52d635c.js?h=6ae52d635c", "./prayer.c5beb1abed.js?h=c5beb1abed", "./push-client.4214f64b48.js?h=4214f64b48", "./audio-manager.6c123ab5bd.js?h=6c123ab5bd", "./notifications.05589a9a61.js?h=05589a9a61", "./notification-settings.bc601aaa58.js?h=bc601aaa58", "./prayer-notifications.610021a76a.js?h=610021a76a", "./iqama-notifications.8e8180306f.js?h=8e8180306f", "./adhkar-notifications.a924207814.js?h=a924207814", "./backgrounds.a7c6d115bb.js?h=c73b5383d9", "./bg-user.0a4a84fb50.js?h=6efcf5890c", "./updater.99922a2b88.js?h=99922a2b88", "./calendar.abb99a59d5.js?h=abb99a59d5", "./radius.f2a462260f.js?h=f2a462260f", "./favorites-ui.6030262305.js?h=6030262305", "./mushaf.2c3d9931e4.js?h=ae815c83a0", "./hadith107.9e2a30c070.js?h=84885eee6e", "./stories.0000000000.js?h=eb530fe410", "./occasions.0000000000.js?h=e2247991cc", "./cards.0000000000.js?h=dbaae161e2", "./mosques.01cef142c6.js?h=01cef142c6", "./abloop.aa1b7fb463.js?h=aa1b7fb463", "./qibla.07d4df4660.js?h=07d4df4660", "./app107.6c65c03db4.js?h=6c65c03db4", "./fuzzy.e42b2ec543.js?h=e42b2ec543", "./seo.26f37a5ced.js?h=26f37a5ced", "./player-bar.1a69d47bc7.js?h=1a69d47bc7", "./assistant-kb.75f239c22f.js?h=75f239c22f", "./perf120.037c390b1c.js?h=037c390b1c", "./kids-salah.2911d944ed.js?h=2911d944ed", "./repeat-plus.00f1fcf10d.js?h=00f1fcf10d", "./quran-test.a105d75e53.js?h=a105d75e53", "./whatsnew.562cec4c22.js?h=562cec4c22", "./nova.bb001b49ab.js?h=57c10ad4be", "./theme-plus.a2c3129997.js?h=a2c3129997", "./mushaf-plus.c979ad5995.js?h=16ae2e9954", "./ui-plus.3b0b586a3b.js?h=979aff296d", "./site-control.bc98139727.js?h=082dd01b75", "./support.166ac2135b.js?h=166ac2135b", "./ic-192.png", "./ic-512.png", "./identity.webp", "./nv-hero-l.webp", "./nv-hero-p.webp", "./nv-quran-l.webp", "./nv-quran-p.webp", "./nv-sky.webp"];
-const cm = (req, opt) => caches.open(CACHE).then(c => c.match(req, opt));
+/* ملفات خفيفة تُحمَّل في الخلفية بعد التفعيل (لا تمنع اكتمال التحديث). الصور الكبيرة تُخزَّن عند أول استعمال فقط. */
+const SOFT = ["./bg-1-t.jpg", "./bg-2-t.jpg", "./bg-3-t.jpg", "./bg-4-t.jpg", "./bg-5-t.jpg", "./bg-6-t.jpg", "./bg-7-t.jpg", "./bg-8-t.jpg", "./bg-9-t.jpg", "./bg-10-t.jpg", "./bg-11-t.jpg", "./bg-12-t.jpg", "./bg-13-t.jpg", "./bg-14-t.jpg", "./bg-15-t.jpg", "./bg-16-t.jpg"];
+/* لا يعترضها الـ SW إطلاقًا: صفحات وملفات المدير + ملفات الإصدار */
+const NEVER = /\/(admin[^\/]*|sw\.js|service-worker\.js|build\.json|version\.json)$/;
 
-const SOFT = ["./bg-1-t.jpg", "./bg-2-t.jpg", "./bg-3-t.jpg", "./bg-4-t.jpg", "./bg-5-t.jpg", "./bg-6-t.jpg", "./bg-7-t.jpg", "./bg-8-t.jpg", "./bg-9-t.jpg", "./bg-10-t.jpg", "./bg-11-t.jpg", "./bg-12-t.jpg", "./bg-13-t.jpg", "./bg-14-t.jpg", "./bg-15-t.jpg", "./bg-16-t.jpg", "./bg-1.jpg", "./bg-2.jpg", "./bg-3.jpg", "./bg-4.jpg", "./bg-5.jpg", "./bg-6.jpg", "./bg-7.jpg", "./bg-8.jpg", "./bg-9.jpg", "./bg-10.jpg", "./bg-11.jpg", "./bg-12.jpg", "./bg-13.jpg", "./bg-14.jpg", "./bg-15.jpg", "./bg-16.jpg", "./adhan-libya-takbeer.mp3", "./adhan-makkah-takbeer.mp3", "./adhan-qatami-takbeer.mp3"];
-function fetchT(u, ms) {
+const cm = (req, opt) => caches.open(CACHE).then(c => c.match(req, opt));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function good(r) { return !!(r && r.status === 200 && (r.type === 'basic' || r.type === 'cors')); }
+function fetchT(u, ms, init) {
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const t = ac ? setTimeout(() => ac.abort(), ms) : 0;
-    return fetch(new Request(u, { cache: 'reload' }), ac ? { signal: ac.signal } : undefined).finally(() => clearTimeout(t));
+    return fetch(new Request(u, Object.assign({ cache: 'reload' }, init || {})), ac ? { signal: ac.signal } : undefined).finally(() => clearTimeout(t));
 }
-/* تنزيل تدريجي: الملفات التي لم يتغير محتواها (نفس ?h=) تُنسخ من الكاش السابق بلا تنزيل؛ ينزَّل المتغيّر فقط.
-   هذا ما يجعل التحديث ممكناً مع الإنترنت الضعيف. */
+function put(cache, key, res) {
+    if (!good(res)) return Promise.resolve(res);
+    const copy = res.clone();
+    return caches.open(cache).then(c => c.put(key, copy)).then(() => res).catch(() => res);
+}
+
+/* ---------- التثبيت ---------- */
 async function precache() {
     const c = await caches.open(CACHE);
-    const olds = (await caches.keys()).filter(k => /^muslim-shell-/.test(k) && k !== CACHE);
+    const olds = (await caches.keys()).filter(k => SHELL_RE.test(k) && k !== CACHE);
     const bad = [];
     for (const u of CORE) {
         if (await c.match(u)) continue;
         let ok = false;
-        if (/\?h=/.test(u)) {
-            for (const k of olds) { try { const h = await (await caches.open(k)).match(u); if (h) { await c.put(u, h); ok = true; break; } } catch (_) { } }
+        if (/\?h=/.test(u)) {                         /* نفس المحتوى (?h=) → انسخه من الكاش السابق */
+            for (const k of olds) { try { const h = await (await caches.open(k)).match(u); if (good(h)) { await c.put(u, h); ok = true; break; } } catch (_) { } }
         }
         for (let i = 0; i < 4 && !ok; i++) {
-            try { const r = await fetchT(u, 30000); if (r && r.ok) { await c.put(u, r); ok = true; break; } } catch (_) { }
-            await new Promise(r => setTimeout(r, 800 * (i + 1)));
+            try {
+                const r = await fetchT(u, 30000);
+                if (good(r)) {
+                    await c.put(u, r); ok = true; break;
+                }
+            } catch (_) { }
+            await sleep(800 * (i + 1));
         }
         if (!ok) bad.push(u);
     }
-    if (bad.length) throw new Error('precache failed: ' + bad.join(','));
+    if (bad.length) { await caches.delete(CACHE); throw new Error('precache failed: ' + bad.join(',')); }
 }
 async function precacheSoft() {
-    const c = await caches.open(CACHE);
-    for (const u of SOFT) { try { if (await c.match(u)) continue; const r = await fetchT(u, 30000); if (r && r.ok) await c.put(u, r); } catch (_) { } }
+    const c = await caches.open(CACHE), olds = (await caches.keys()).filter(k => SHELL_RE.test(k) && k !== CACHE);
+    for (const u of SOFT) {
+        try {
+            if (await c.match(u)) continue;
+            let done = false;
+            for (const k of olds) { const h = await (await caches.open(k)).match(u); if (good(h)) { await c.put(u, h); done = true; break; } }
+            if (!done) { const r = await fetchT(u, 30000); if (good(r)) await c.put(u, r); }
+        } catch (_) { }
+    }
 }
 self.addEventListener('install', e => {
-    /* أول تثبيت: يُفعَّل فورًا. وإن وُجدت نسخة نشطة تنتظر النسخة الجديدة حتى يوافق المستخدم (لا خلط بين إصدارين) */
+    /* أول تثبيت: يُفعَّل فورًا. إن وُجدت نسخة نشطة فالجديدة تنتظر موافقة المستخدم */
     e.waitUntil(precache().then(() => (self.registration.active ? undefined : self.skipWaiting())));
 });
+
+/* ---------- التفعيل ---------- */
 self.addEventListener('activate', e => {
     e.waitUntil((async () => {
         const ks = await caches.keys();
-        /* تُحذف كاشات الواجهة القديمة فقط (muslim-shell-*)؛ كل كاش آخر يخص بيانات المستخدم (مصحف، أحاديث، أصوات، أذكار…) ولا يُمس أبدًا */
-        await Promise.all(ks.filter(k => /^muslim-shell-/.test(k) && k !== CACHE).map(k => caches.delete(k)));
+        await Promise.all(ks.filter(k => SHELL_RE.test(k) && k !== CACHE).map(k => caches.delete(k)));
         try { const c = await caches.open('muslim-config-v1'); await c.delete('./__prayer.json'); } catch (_) { }
+        try { if (self.registration.navigationPreload) await self.registration.navigationPreload.enable(); } catch (_) { }
         await self.clients.claim();
-        precacheSoft();
+        e.waitUntil(precacheSoft());
         await checkDue('activate');
     })());
 });
+
+/* ---------- التواصل مع الصفحة ---------- */
 self.addEventListener('message', e => {
     const d = e.data || {};
     if (d.type === 'skip-waiting') self.skipWaiting();
     if (d.type === 'get-bid' && e.source) e.source.postMessage({ t: 'bid', b: BID, bt: BT });
+    if (d.type === 'purge-shell') e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => SHELL_RE.test(k) && k !== CACHE).map(k => caches.delete(k)))));
     if (d.type === 'notify-sync' || d.type === 'wake') e.waitUntil(checkDue('message'));
     if (d.type === 'reminders-updated') e.waitUntil(checkReminders());
 });
-function put(cache, key, res) {
-    if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors')) {
-        const copy = res.clone();
-        return caches.open(cache).then(c => c.put(key, copy)).then(() => res).catch(() => res);
-    }
-    return Promise.resolve(res);
-}
-function cacheFirst(e) {
-    return cm(e.request).then(hit => hit || fetch(e.request).then(r => put(CACHE, e.request, r)));
+
+/* ---------- الاستراتيجيات ---------- */
+const OFFLINE_HTML = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body dir=rtl style="font-family:sans-serif;padding:2em;line-height:1.9">لا يوجد اتصال، ولم يُنزَّل التطبيق على هذا الجهاز بعد. اتصل بالإنترنت مرة واحدة ثم أعد المحاولة.</body>';
+function shellFallback() {
+    return cm('./index.html', { ignoreSearch: true }).then(h => h || cm('./', { ignoreSearch: true }));
 }
 function navigate(e) {
     const req = e.request;
-    const net = fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'follow' }));
-    const fallback = () => cm('./index.html', { ignoreSearch: true }).then(h => h || cm('./', { ignoreSearch: true })).then(h => h || caches.match('./index.html', { ignoreSearch: true })).then(h => h || caches.match('./', { ignoreSearch: true }));
+    const net = (e.preloadResponse ? Promise.resolve(e.preloadResponse).catch(() => null) : Promise.resolve(null))
+        .then(p => p || fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'follow' })));
     return new Promise(resolve => {
         let done = false;
-        const t = setTimeout(() => { fallback().then(h => { if (h && !done) { done = true; resolve(h); } }); }, 3000);
-        net.then(r => { if (!done) { done = true; clearTimeout(t); resolve(r.ok ? r : (fallback().then(h => h || r))); } },
-            () => { clearTimeout(t); if (!done) fallback().then(h => { done = true; resolve(h || new Response('<meta charset=utf-8><body dir=rtl style="font-family:sans-serif;padding:2em">لا يوجد اتصال، ولم يُنزَّل التطبيق بعد. اتصل بالإنترنت مرة واحدة ثم أعد المحاولة.</body>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }); });
+        const fin = r => { if (!done) { done = true; clearTimeout(t); resolve(r); } };
+        const t = setTimeout(() => { shellFallback().then(h => { if (h) fin(h); }); }, 3500);   /* بطيء: نسخة هذا الإصدار الكاملة؛ والشبكة تتابع في الخلفية */
+        net.then(r => {
+            if (r && r.ok) return fin(r);
+            if (r && r.status < 500 && r.status !== 0) return fin(r);                            /* 404 وما شابه: يُعرض كما هو، لا يُستبدل بنسخة قديمة */
+            shellFallback().then(h => fin(h || r));
+        }, () => shellFallback().then(h => fin(h || new Response(OFFLINE_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }))));
         e.waitUntil(net.catch(() => { }));
     });
 }
-function swr(e) {
+function cacheFirst(e) {                                  /* ملفات ?h= : المحتوى ثابت لكل رابط */
+    return cm(e.request).then(hit => hit || fetch(e.request).then(r => put(CACHE, e.request, r)));
+}
+function networkFirst(e, ms) {                            /* js/css بلا ?h= : الجديد أولًا */
+    return new Promise(resolve => {
+        let done = false;
+        const fin = r => { if (!done && r) { done = true; clearTimeout(t); resolve(r); } };
+        const t = setTimeout(() => cm(e.request).then(fin), ms);
+        fetch(e.request).then(r => { if (good(r)) { put(CACHE, e.request, r.clone()); return fin(r); } cm(e.request).then(h => fin(h || r)); },
+            () => cm(e.request).then(h => fin(h || Response.error())));
+    });
+}
+function swr(e) {                                         /* صور/خطوط/JSON: من الكاش فورًا ثم تحديث الخلفية */
     return cm(e.request).then(hit => {
         const net = fetch(e.request).then(r => put(CACHE, e.request, r)).catch(() => null);
         if (hit) { e.waitUntil(net); return hit; }
@@ -96,17 +142,17 @@ self.addEventListener('fetch', e => {
     const req = e.request;
     if (req.method !== 'GET') return;
     if (req.headers.has('range') || req.destination === 'audio' || req.destination === 'video') return;
-    const url = new URL(req.url), d = req.destination;
+    const url = new URL(req.url), d = req.destination, p = url.pathname;
     if (url.origin === self.location.origin) {
-        const p = url.pathname;
-        if (p.endsWith('/sw.js') || p.endsWith('/service-worker.js') || p.endsWith('/build.json') || p.endsWith('/version.json')) return;
+        if (NEVER.test(p)) return;                                   /* المدير وملفات الإصدار: الشبكة مباشرة */
+        if (/\.(mp3|m4a|ogg|wav)$/i.test(p)) return;
         if (req.mode === 'navigate' || d === 'document') {
             e.waitUntil(checkDue('navigate'));
             e.respondWith(navigate(e));
             return;
         }
         if (url.searchParams.has('h') && (d === 'script' || d === 'style' || d === '')) { e.respondWith(cacheFirst(e)); return; }
-        if (/\.(mp3|m4a|ogg|wav)$/.test(p)) return;
+        if (d === 'script' || d === 'style' || /\.(js|css)$/.test(p)) { e.respondWith(networkFirst(e, 4000)); return; }
         e.respondWith(swr(e));
         return;
     }
