@@ -217,7 +217,7 @@
         }
         return null;
     }
-    window.v107Prayer = { timesFor: timesFor, cfg: cfg, getLoc: getLoc, next: function () { var l = getLoc(); return l ? nextPrayer(l, cfg()) : null; }, names: NAMES, fmt: fmt };
+    window.v107Prayer = { timesFor: timesFor, cfg: cfg, getLoc: getLoc, events: function () { var l = getLoc(); return l ? buildEvents(l, cfg()) : []; }, next: function () { var l = getLoc(); return l ? nextPrayer(l, cfg()) : null; }, names: NAMES, fmt: fmt };
     var adhanAudio = null, adhanBlobUrl = null, AVAIL = {};
     var AUD_CACHE = 'muslim-audio', USER_KEY = { gen: './__user-adhan-general', fajr: './__user-adhan-fajr' };
     function muezzins() { return window.ADHAN_MUEZZINS || []; }

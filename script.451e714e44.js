@@ -2589,8 +2589,19 @@
                 a.src = window._v106Blob;
                 return a.play();
             }).then(function () { if (n && typeof S !== 'undefined')
-                n.textContent = '▶ ' + S[currentSurah - 1]; }).catch(function () { if (n)
-                n.textContent = 'تعذّر تشغيل هذه التلاوة الآن (المصدر لا يستجيب). جرّب لاحقًا أو قارئًا آخر.'; });
+                n.textContent = '▶ ' + S[currentSurah - 1]; }).catch(function () {
+                /* المصدر الأول تعطّل: جرّب نفس القارئ من مصدر ثانٍ ثم ثالث */
+                var fail = function () { if (n)
+                    n.textContent = 'تعذّر تشغيل هذه التلاوة الآن من كل المصادر المتاحة. جرّب لاحقًا أو قارئًا آخر.'; };
+                if (window.__mRecover) {
+                    if (n)
+                        n.textContent = 'جارٍ تجربة مصدر بديل…';
+                    window.__mRecover(currentSurah).then(function (ok) { if (!ok)
+                        fail(); }, fail);
+                }
+                else
+                    fail();
+            });
         });
     })();
     window.v106OpenReader = async function (rid, num) {

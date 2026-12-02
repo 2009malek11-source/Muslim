@@ -95,6 +95,11 @@
         catch (e) { }
     }
     function round2(x) { return Math.round(x * 100) / 100; }
+    function evs() { try {
+        var P = window.v107Prayer, now = Date.now(), list = P && P.events ? P.events() : [];
+        return list.filter(function (e) { return e && e.t > now - 600000 && e.t < now + 3.2 * 864e5; }).slice(0, 80).map(function (e) { return { t: e.t, kind: e.kind, key: e.key, title: String(e.title || '').slice(0, 80), body: String(e.body || '').slice(0, 160), tag: e.tag, adhan: !!e.adhan }; });
+    }
+    catch (e) { return []; } }
     function collect() {
         var P = window.v107Prayer, c = null, loc = null;
         try {
@@ -110,7 +115,7 @@
         var prayer = c ? { master: c.notif !== false, before: c.before, after: c.after, iqama: c.iqama, adhan: c.adhan !== false, method: c.method, asr: c.asr, hijriAdj: c.hijriAdj, on: c.on, tune: c.tune } : { master: false };
         return { tz: tz,
             loc: loc && isFinite(loc.lat) && isFinite(loc.lon) ? { lat: round2(loc.lat), lon: round2(loc.lon), elev: Math.round(loc.elev || 0) } : null,
-            prefs: { master: true, greet: true, prayer: prayer, deeds: window.__v115Deeds || [] } };
+            prefs: { master: true, greet: true, prayer: prayer, deeds: window.__v115Deeds || [], events: evs() } };
     }
     function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++)
         h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }

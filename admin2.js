@@ -267,7 +267,8 @@
     var SS = { new: 'جديد', study: 'قيد الدراسة', accepted: 'مقبول', rejected: 'مرفوض', done: 'تم التنفيذ' }, SC = { feature: 'ميزة', design: 'تصميم', content: 'محتوى', audio: 'صوت', other: 'أخرى' };
     function suggestions(A) {
         var h = A.h, F = (window.__sgF = window.__sgF || { st: '', arch: 'false' });
-        return A.rest('suggestions?select=*&dup_of=is.null&order=votes.desc,at.desc&limit=150&archived=eq.' + F.arch + (F.st ? '&status=eq.' + F.st : '')).then(function (L) {
+        return Promise.all([A.rest('suggestions?select=*&dup_of=is.null&order=votes.desc,at.desc&limit=150&archived=eq.' + F.arch + (F.st ? '&status=eq.' + F.st : '')), A.rest('site_ratings?select=*&order=updated_at.desc&limit=300').catch(function () { return []; })]).then(function (R) {
+            var L = R[0], RT = R[1] || [];
             function up(id, p) { return A.rest('suggestions?id=eq.' + id, { method: 'PATCH', body: p, prefer: 'return=minimal' }); }
             var cards = L.map(function (s) {
                 return h('div', { cls: 'card' }, [h('div', { cls: 'row' }, [h('div', null, [h('b', { text: s.title }), h('div', { cls: 'mut', text: (SC[s.category] || s.category) + ' · ' + dt(s.at) })]), h('div', null, [tag(h, '▲ ' + A.ar(s.votes) + ' صوت', 'ok'), ' ', tag(h, SS[s.status], s.status === 'new' ? 'warn' : '')])]),
@@ -276,7 +277,9 @@
                         h('button', { cls: 'btn alt sm', type: 'button', text: 'دمج في اقتراح آخر', onclick: function () { var v = prompt('رقم الاقتراح الأساسي'); if (!v || isNaN(+v) || +v === s.id) return; A.rest('suggestions?id=eq.' + s.id, { method: 'PATCH', body: { dup_of: +v, archived: true }, prefer: 'return=minimal' }).then(function () { A.toast('دُمج (رقم هذا الاقتراح ' + s.id + ')'); A.reload(); }); } }),
                         h('span', { cls: 'mut', text: '#' + s.id }), h('button', { cls: 'btn alt sm', type: 'button', text: s.archived ? 'إلغاء الأرشفة' : 'أرشفة', onclick: function () { up(s.id, { archived: !s.archived }).then(function () { A.reload(); }); } })])]);
             });
-            return h('div', null, [h('h3', { text: 'مركز اقتراحات الزوار' }), h('div', { cls: 'mut', text: 'تُكشف الاقتراحات المتشابهة تلقائيًا (نفس العنوان بعد التنظيف) وتُدمج أصواتها. الأصوات مجهولة، صوت واحد لكل معرّف.' }), h('div', { cls: 'filters' }, [sel(h, [['', 'كل الحالات']].concat(Object.keys(SS).map(function (k) { return [k, SS[k]]; })), F.st, function (v) { F.st = v; A.reload(); }), sel(h, [['false', 'النشطة'], ['true', 'المؤرشفة']], F.arch, function (v) { F.arch = v; A.reload(); })])].concat(cards.length ? cards : [h('div', { cls: 'mut', text: 'لا اقتراحات.' })]));
+            var rsum = RT.length ? (RT.reduce(function (t, r) { return t + r.stars; }, 0) / RT.length) : 0, dist = [5, 4, 3, 2, 1].map(function (n) { return n + '★: ' + A.ar(RT.filter(function (r) { return r.stars === n; }).length); }).join(' · ');
+            var ratingCard = h('div', { cls: 'card' }, [h('h3', { text: '⭐ تقييمات الزوار' }), h('div', { cls: 'mut', text: RT.length ? ('المتوسط ' + A.ar(rsum.toFixed(1)) + ' من 5 — ' + A.ar(RT.length) + ' تقييم · ' + dist) : 'لا توجد تقييمات بعد. تظهر هنا تقييمات الزوار وملاحظاتهم (مجهولة).' })].concat(RT.filter(function (r) { return r.note; }).slice(0, 40).map(function (r) { return h('div', { cls: 'pre' }, ['★'.repeat(r.stars) + '☆'.repeat(5 - r.stars) + ' — ' + r.note + '  (' + dt(r.updated_at || r.at) + ')']); })));
+            return h('div', null, [ratingCard, h('h3', { text: 'مركز اقتراحات الزوار' }), h('div', { cls: 'mut', text: 'تُكشف الاقتراحات المتشابهة تلقائيًا (نفس العنوان بعد التنظيف) وتُدمج أصواتها. الأصوات مجهولة، صوت واحد لكل معرّف.' }), h('div', { cls: 'filters' }, [sel(h, [['', 'كل الحالات']].concat(Object.keys(SS).map(function (k) { return [k, SS[k]]; })), F.st, function (v) { F.st = v; A.reload(); }), sel(h, [['false', 'النشطة'], ['true', 'المؤرشفة']], F.arch, function (v) { F.arch = v; A.reload(); })])].concat(cards.length ? cards : [h('div', { cls: 'mut', text: 'لا اقتراحات.' })]));
         });
     }
 
@@ -429,7 +432,7 @@
 
     /* ============ تقرير حالة الميزات ============ */
     function status(A) {
-        var h = A.h, T = ['visitors', 'device_events', 'flow_daily', 'scheduled_tasks', 'task_runs', 'admin_alerts', 'reports', 'report_messages', 'suggestions', 'content_sources', 'source_checks', 'visitor_messages', 'features', 'announcements'];
+        var h = A.h, T = ['visitors', 'device_events', 'flow_daily', 'scheduled_tasks', 'task_runs', 'admin_alerts', 'reports', 'report_messages', 'suggestions', 'site_ratings', 'content_sources', 'source_checks', 'visitor_messages', 'features', 'announcements'];
         return Promise.all([Promise.all(T.map(function (n) { return A.rest(n + '?select=*&limit=1').then(function () { return [n, true]; }).catch(function () { return [n, false]; }); })), A.rpc('admin_dev_snapshot'), A.rest('content_sources?select=key,label,status,local,critical'), A.rest('source_checks?select=at&order=at.desc&limit=1')]).then(function (r) {
             var okT = r[0].filter(function (x) { return x[1]; }).length, D = r[1], S = r[2] || [], last = (r[3] || [])[0], rows = [];
             function add(n, ok, note) { rows.push([n, tag(h, ok === true ? 'يعمل' : ok === false ? 'لا يعمل' : 'غير منفَّذ', ok === true ? 'ok' : ok === false ? 'bad' : 'warn'), note || '']); }
@@ -445,7 +448,7 @@
     }
 
 
-    var BK_EXPORT = ['devices_saved', 'features', 'site_settings', 'content_sources', 'scheduled_tasks', 'reports', 'report_messages', 'suggestions', 'stats_daily', 'flow_daily'];
+    var BK_EXPORT = ['devices_saved', 'features', 'site_settings', 'content_sources', 'scheduled_tasks', 'reports', 'report_messages', 'suggestions', 'site_ratings', 'stats_daily', 'flow_daily'];
     var BK_RESTORE = ['devices_saved', 'features', 'site_settings', 'content_sources', 'scheduled_tasks'];
     function backup(A) {
         var h = A.h, out = h('div', { cls: 'mut', text: '' });
@@ -489,9 +492,23 @@
     function theme() { var m; try { m = localStorage.getItem('adm-t') || ''; } catch (e) { m = ''; } if (m) document.documentElement.setAttribute('data-t', m); }
     theme();
     var iv = 0;
+    function pushTab(A) {
+        var h = A.h, API = (window.__BGU || '') || '';
+        var ti = h('input', { type: 'text', maxlength: '80', placeholder: 'عنوان الإشعار' }), bo = h('textarea', { maxlength: '240', rows: '3', placeholder: 'نص الإشعار (اختياري)' }), out = h('div', { cls: 'mut', text: '' }), cnt = h('span', { cls: 'mut', text: '…' });
+        function call(path, body) { return A.raw('/functions/v1/push' + path, { method: 'POST', tok: A.token(), body: body || {} }).then(function (r) { return r.json().catch(function () { return {}; }); }); }
+        call('/count').then(function (j) { cnt.textContent = j && j.ok ? 'الأجهزة المشتركة بالإشعارات: ' + j.count : 'تعذّر جلب العدد'; });
+        var go = h('button', { cls: 'btn', type: 'button', text: 'إرسال لجميع المشتركين', onclick: function () {
+            var t = ti.value.trim(); if (!t) { out.textContent = 'اكتب عنوانًا'; return; }
+            if (!window.confirm('سيصل هذا الإشعار لكل الأجهزة المشتركة الآن. متابعة؟')) return;
+            go.disabled = true; out.textContent = 'جارٍ الإرسال…';
+            call('/send', { title: t, body: bo.value.trim() }).then(function (j) { out.textContent = j && j.ok ? 'تم: وصل ' + j.sent + ' • فشل ' + j.failed + ' • من ' + j.total : 'لم يُرسل (' + ((j && j.error) || 'خطأ') + ')'; }).catch(function () { out.textContent = 'تعذّر الاتصال'; }).then(function () { go.disabled = false; });
+        } });
+        return Promise.resolve(h('div', null, [h('h3', { text: 'إرسال إشعار' }), A.card('إشعار فوري لكل المشتركين', [cnt, h('label', null, ['العنوان', ti]), h('label', null, ['النص', bo]), go, out]),
+            A.card('ملاحظة', [h('div', { cls: 'mut', text: 'يصل الإشعار حتى لو كان الموقع مغلقًا (أندرويد/سطح المكتب، وآيفون بعد إضافة التطبيق للشاشة الرئيسية). تذكيرات الصلاة والأعمال تُرسَل تلقائيًا كل دقيقة لمن فعّلها.' })])]));
+    }
     window.__admX = {
         tips: TIPS,
-        tabs: [['vis', 'مركز الزوار', visitors], ['dev', 'مركز الأجهزة', devices], ['jour', 'رحلة الزائر', journey], ['comms', 'المراسلات', comms], ['rep', 'البلاغات', reports], ['sug', 'الاقتراحات', suggestions], ['tasks', 'المهام التلقائية', tasks], ['src', 'مصادر المحتوى', sources], ['alerts', 'التنبيهات', alerts], ['maint', 'الصيانة المتقدمة', maint], ['devmode', 'وضع المطوّر', dev], ['backup', 'النسخ الاحتياطي', backup], ['status', 'تقرير حالة الميزات', status], ['guide', 'دليل الاستخدام', guide]],
+        tabs: [['push', 'إرسال إشعار', pushTab], ['vis', 'مركز الزوار', visitors], ['dev', 'مركز الأجهزة', devices], ['jour', 'رحلة الزائر', journey], ['comms', 'المراسلات', comms], ['rep', 'البلاغات', reports], ['sug', 'الاقتراحات', suggestions], ['tasks', 'المهام التلقائية', tasks], ['src', 'مصادر المحتوى', sources], ['alerts', 'التنبيهات', alerts], ['maint', 'الصيانة المتقدمة', maint], ['devmode', 'وضع المطوّر', dev], ['backup', 'النسخ الاحتياطي', backup], ['status', 'تقرير حالة الميزات', status], ['guide', 'دليل الاستخدام', guide]],
         after: function (A, nav) {
             var cur = ''; try { cur = localStorage.getItem('adm-t') || ''; } catch (e) { }
             A.rest('admin_alerts?select=id&read=eq.false&archived=eq.false&limit=100').then(function (r) { if (!r || !r.length) return; var b = [].slice.call(nav.querySelectorAll('button')).filter(function (x) { return x.textContent.indexOf('التنبيهات') === 0; })[0]; if (b) b.appendChild(A.h('span', { cls: 'badge', text: String(r.length) })); }).catch(function () { });

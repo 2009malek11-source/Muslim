@@ -11,11 +11,16 @@
  *  4) لا يُخزَّن أي رد غير 200، ولا الردود المعتمة. المدير (admin*) وملفات الإصدار (version/build/sw) وكل الطلبات الخارجية الديناميكية
  *     (Supabase وغيرها) تذهب للشبكة مباشرة ولا يعترضها الـ SW. الصوت والفيديو وطلبات Range تُترك للمتصفح.
  *  5) النسخة الجديدة بعد أول تثبيت تنتظر موافقة المستخدم (زر «تحديث الآن» في updater.js) فلا خلط بين إصدارين أثناء الاستخدام. */
-const BID = '1e91bdb4ee', BT = 1795862262;
-const CACHE = 'muslim-shell-' + BID;
+const BID = 'b56478c845', BT = 1796188780;
+/* هوية مستقلة: اسم الكاش يحمل مسار الموقع، فلا يلمس أي موقع آخر على نفس github.io (ولا نسخة الاختبار/الإنتاج بعضها) */
+const SITE = (function () { try { return new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'root'; } catch (_) { return 'root'; } })();
+const CACHE = 'muslim-shell-' + SITE + '-' + BID;
 const FONTS = 'muslim-fonts-v1';
-const SHELL_RE = /^muslim-shell-/;
-const CORE = ["./", "./index.html", "./manifest.json", "./security-hardening.19684275ed.js?h=19684275ed", "./app-config.5438345603.js?h=5438345603", "./radius.9e04d13f54.css?h=9e04d13f54", "./style.6811ad183b.css?h=6811ad183b", "./script.451e714e44.js?h=9d4fd48511", "./assistant-cmd.2559bdf697.js?h=2559bdf697", "./travel.575fe86c2d.js?h=575fe86c2d", "./reciters-nationality.7cebd14c9a.js?h=7cebd14c9a", "./playlist.29cb6d27a9.js?h=29cb6d27a9", "./app107.1f84abe846.css?h=1f84abe846", "./nova.a8cedecdf9.css?h=a8cedecdf9", "./plus.94730487f9.css?h=8fbd04690e", "./adhan-config.6ae52d635c.js?h=6ae52d635c", "./prayer.c5beb1abed.js?h=c5beb1abed", "./push-client.4214f64b48.js?h=4214f64b48", "./audio-manager.6c123ab5bd.js?h=6c123ab5bd", "./notifications.05589a9a61.js?h=05589a9a61", "./notification-settings.bc601aaa58.js?h=bc601aaa58", "./prayer-notifications.610021a76a.js?h=610021a76a", "./iqama-notifications.8e8180306f.js?h=8e8180306f", "./adhkar-notifications.a924207814.js?h=a924207814", "./backgrounds.a7c6d115bb.js?h=c73b5383d9", "./bg-user.0a4a84fb50.js?h=6efcf5890c", "./updater.99922a2b88.js?h=99922a2b88", "./calendar.abb99a59d5.js?h=abb99a59d5", "./radius.f2a462260f.js?h=f2a462260f", "./favorites-ui.6030262305.js?h=6030262305", "./mushaf.2c3d9931e4.js?h=ae815c83a0", "./hadith107.9e2a30c070.js?h=84885eee6e", "./stories.0000000000.js?h=eb530fe410", "./occasions.0000000000.js?h=e2247991cc", "./cards.0000000000.js?h=dbaae161e2", "./mosques.01cef142c6.js?h=01cef142c6", "./abloop.aa1b7fb463.js?h=aa1b7fb463", "./qibla.07d4df4660.js?h=07d4df4660", "./app107.6c65c03db4.js?h=6c65c03db4", "./fuzzy.e42b2ec543.js?h=e42b2ec543", "./seo.26f37a5ced.js?h=26f37a5ced", "./player-bar.1a69d47bc7.js?h=1a69d47bc7", "./assistant-kb.75f239c22f.js?h=75f239c22f", "./perf120.037c390b1c.js?h=037c390b1c", "./kids-salah.2911d944ed.js?h=2911d944ed", "./repeat-plus.00f1fcf10d.js?h=00f1fcf10d", "./quran-test.a105d75e53.js?h=a105d75e53", "./whatsnew.562cec4c22.js?h=562cec4c22", "./nova.bb001b49ab.js?h=57c10ad4be", "./theme-plus.a2c3129997.js?h=a2c3129997", "./mushaf-plus.c979ad5995.js?h=16ae2e9954", "./ui-plus.3b0b586a3b.js?h=979aff296d", "./site-control.bc98139727.js?h=082dd01b75", "./support.166ac2135b.js?h=166ac2135b", "./ic-192.png", "./ic-512.png", "./identity.webp", "./nv-hero-l.webp", "./nv-hero-p.webp", "./nv-quran-l.webp", "./nv-quran-p.webp", "./nv-sky.webp"];
+const MEDIA = 'muslim-media-v1';           /* صور/أنغام تُحمَّل عند أول استعمال وتبقى دائمًا (لا يمسّها تحديث ولا استرداد نسخة) */
+const MEDIA_RE = /\.(png|jpe?g|webp|gif|svg|ico|avif|wav)$/i;
+const IMMUTABLE_RE = /\/(bg|nv)-[^\/]*$/i;
+const SHELL_RE = new RegExp('^muslim-shell-' + SITE + '-');
+const CORE = ["./", "./index.html", "./manifest.json", "./resilience.0000000000.js?h=062421fb10", "./security-hardening.19684275ed.js?h=19684275ed", "./app-config.5438345603.js?h=661f2a0218", "./radius.9e04d13f54.css?h=9e04d13f54", "./style.6811ad183b.css?h=6811ad183b", "./script.451e714e44.js?h=4076f39bec", "./assistant-cmd.2559bdf697.js?h=2559bdf697", "./travel.575fe86c2d.js?h=575fe86c2d", "./reciters-nationality.7cebd14c9a.js?h=7cebd14c9a", "./playlist.29cb6d27a9.js?h=29cb6d27a9", "./app107.1f84abe846.css?h=1f84abe846", "./nova.a8cedecdf9.css?h=a8cedecdf9", "./plus.94730487f9.css?h=573a87c5c6", "./adhan-config.6ae52d635c.js?h=6ae52d635c", "./prayer.c5beb1abed.js?h=2a250748f3", "./push-client.4214f64b48.js?h=e0535b431f", "./pushprompt.0000000000.js?h=0981ed307a", "./audio-manager.6c123ab5bd.js?h=6c123ab5bd", "./notifications.05589a9a61.js?h=05589a9a61", "./notification-settings.bc601aaa58.js?h=bc601aaa58", "./prayer-notifications.610021a76a.js?h=610021a76a", "./iqama-notifications.8e8180306f.js?h=8e8180306f", "./adhkar-notifications.a924207814.js?h=a924207814", "./backgrounds.a7c6d115bb.js?h=b6c10c7ad8", "./bg-user.0a4a84fb50.js?h=6efcf5890c", "./updater.99922a2b88.js?h=2adb2131fc", "./calendar.abb99a59d5.js?h=abb99a59d5", "./radius.f2a462260f.js?h=f2a462260f", "./favorites-ui.6030262305.js?h=6030262305", "./mushaf.2c3d9931e4.js?h=7aa26d07cc", "./hadith107.9e2a30c070.js?h=84885eee6e", "./stories.0000000000.js?h=eb530fe410", "./motion.0000000000.js?h=c31dec5ca6", "./deeds.0000000000.js?h=968a7b9b1f", "./occasions.0000000000.js?h=e2247991cc", "./cards.0000000000.js?h=8b364cf9d9", "./mosques.01cef142c6.js?h=01cef142c6", "./abloop.aa1b7fb463.js?h=aa1b7fb463", "./qibla.07d4df4660.js?h=07d4df4660", "./app107.6c65c03db4.js?h=6c65c03db4", "./fuzzy.e42b2ec543.js?h=8b1f0dcc2e", "./seo.26f37a5ced.js?h=26f37a5ced", "./player-bar.1a69d47bc7.js?h=1a69d47bc7", "./assistant-kb.75f239c22f.js?h=75f239c22f", "./perf120.037c390b1c.js?h=037c390b1c", "./kids-salah.2911d944ed.js?h=2911d944ed", "./repeat-plus.00f1fcf10d.js?h=00f1fcf10d", "./quran-test.a105d75e53.js?h=a105d75e53", "./whatsnew.562cec4c22.js?h=562cec4c22", "./nova.bb001b49ab.js?h=57c10ad4be", "./theme-plus.a2c3129997.js?h=a2c3129997", "./mushaf-plus.c979ad5995.js?h=16ae2e9954", "./ui-plus.3b0b586a3b.js?h=979aff296d", "./site-control.bc98139727.js?h=082dd01b75", "./support.166ac2135b.js?h=01e06dfd8b", "./ic-192.png", "./ic-512.png", "./identity.webp", "./nv-hero-l.webp", "./nv-hero-p.webp", "./nv-quran-l.webp", "./nv-quran-p.webp", "./nv-sky.webp"];
 /* ملفات خفيفة تُحمَّل في الخلفية بعد التفعيل (لا تمنع اكتمال التحديث). الصور الكبيرة تُخزَّن عند أول استعمال فقط. */
 const SOFT = ["./bg-1-t.jpg", "./bg-2-t.jpg", "./bg-3-t.jpg", "./bg-4-t.jpg", "./bg-5-t.jpg", "./bg-6-t.jpg", "./bg-7-t.jpg", "./bg-8-t.jpg", "./bg-9-t.jpg", "./bg-10-t.jpg", "./bg-11-t.jpg", "./bg-12-t.jpg", "./bg-13-t.jpg", "./bg-14-t.jpg", "./bg-15-t.jpg", "./bg-16-t.jpg"];
 /* لا يعترضها الـ SW إطلاقًا: صفحات وملفات المدير + ملفات الإصدار */
@@ -138,6 +143,28 @@ function swr(e) {                                         /* صور/خطوط/JSO
         return net.then(r => r || Response.error());
     });
 }
+async function media(e) {
+    const req = e.request, mc = await caches.open(MEDIA);
+    let hit = await mc.match(req), inMedia = !!hit;
+    if (!hit) hit = await cm(req);
+    if (hit) {
+        if (!inMedia) e.waitUntil(mc.put(req, hit.clone()).catch(() => { }));
+        if (!IMMUTABLE_RE.test(new URL(req.url).pathname)) e.waitUntil(fetch(req).then(r => put(MEDIA, req, r)).catch(() => null));
+        return hit;
+    }
+    /* أول استعمال: حمّلها فورًا إلى الجهاز، مع إعادة محاولة صامتة، ولا نُرجع فشلًا إلا لعائق حقيقي (404 مثلًا) */
+    let last = null;
+    for (let i = 0; i < 5; i++) {
+        try {
+            const r = await fetchT(req.url, 15000 + i * 10000, { cache: 'default' });
+            if (good(r)) { await put(MEDIA, req, r.clone()); return r; }
+            last = r;
+            if (r && (r.status === 404 || r.status === 410 || r.status === 403)) return r;
+        } catch (_) { }
+        await sleep(400 * (i + 1));
+    }
+    return last || Response.error();
+}
 self.addEventListener('fetch', e => {
     const req = e.request;
     if (req.method !== 'GET') return;
@@ -153,6 +180,7 @@ self.addEventListener('fetch', e => {
         }
         if (url.searchParams.has('h') && (d === 'script' || d === 'style' || d === '')) { e.respondWith(cacheFirst(e)); return; }
         if (d === 'script' || d === 'style' || /\.(js|css)$/.test(p)) { e.respondWith(networkFirst(e, 4000)); return; }
+        if (MEDIA_RE.test(p) || d === 'image') { e.respondWith(media(e)); return; }
         e.respondWith(swr(e));
         return;
     }

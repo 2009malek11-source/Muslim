@@ -100,35 +100,5 @@
  "launch_handler": {
   "client_mode": "navigate-existing"
  },
- "handle_links": "preferred",
- "screenshots": [
-  {
-   "src": "shot-home.png",
-   "sizes": "1080x1920",
-   "type": "image/png",
-   "form_factor": "narrow",
-   "label": "الرئيسية"
-  },
-  {
-   "src": "shot-night.png",
-   "sizes": "1080x1920",
-   "type": "image/png",
-   "form_factor": "narrow",
-   "label": "المظهر الليلي"
-  },
-  {
-   "src": "shot-quran.png",
-   "sizes": "1080x1920",
-   "type": "image/png",
-   "form_factor": "narrow",
-   "label": "القرآن الكريم"
-  },
-  {
-   "src": "shot-wide.png",
-   "sizes": "1280x720",
-   "type": "image/png",
-   "form_factor": "wide",
-   "label": "الواجهة على الحاسوب"
-  }
- ]
+ "handle_links": "preferred"
 }

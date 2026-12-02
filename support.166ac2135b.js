@@ -21,10 +21,32 @@
     LINKS.forEach(function (l) { var a = el('a', 'supChip', l[0] + ' ' + l[2]); a.href = l[1]; a.title = l[2]; if (l[1].indexOf('http') === 0) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } ch.appendChild(a); });
     return ch;
     }
+    /* تقييم الموقع: 5 نجوم + ملاحظة اختيارية — تصل إلى المدير مباشرةً */
+    function rateBox() {
+        var bx = el('div', 'supBox supRate'); bx.appendChild(el('h5', '', '⭐ قيّم موقع المسلم'));
+        var row = el('div', 'supStars'), stars = [], val = 0, KEY = 'muslim-rating-v1';
+        try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.s) val = o.s; } catch (e) { }
+        var note = el('textarea', 'supIn'); note.placeholder = 'ملاحظتك (اختياري): ما الذي أعجبك؟ وما الذي نحسّنه؟'; note.maxLength = 500; note.rows = 2;
+        try { var o2 = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o2 && o2.n) note.value = o2.n; } catch (e) { }
+        var go = el('button', 'stgBtn', 'إرسال التقييم'), m = el('div', 'supMsg');
+        function paint(n) { stars.forEach(function (b, i) { b.textContent = i < n ? '★' : '☆'; b.classList.toggle('on', i < n); b.setAttribute('aria-pressed', i < n ? 'true' : 'false'); }); }
+        for (var i = 1; i <= 5; i++) (function (n) { var b = el('button', 'supStar', '☆'); b.type = 'button'; b.setAttribute('aria-label', n + ' من 5'); b.onclick = function () { val = n; paint(n); }; stars.push(b); row.appendChild(b); })(i);
+        paint(val);
+        go.onclick = function () {
+            if (!val) return msg(m, 'اختر عدد النجوم أولًا.', false);
+            var c = ctl(); if (!c) return offline(m); go.disabled = true;
+            c.rpc('submit_rating', { p_vid: c.vid(), p_stars: val, p_note: note.value.trim() }).then(function (j) {
+                go.disabled = false;
+                if (j && j.ok) { try { localStorage.setItem(KEY, JSON.stringify({ s: val, n: note.value.trim() })); } catch (e) { } msg(m, 'شكرًا لك! وصل تقييمك للإدارة. يمكنك تعديله في أي وقت.', true); } else mapErr(m, j);
+            }).catch(function () { go.disabled = false; offline(m); });
+        };
+        bx.appendChild(row); bx.appendChild(note); bx.appendChild(go); bx.appendChild(m); return bx;
+    }
     function build(body) {
         body.textContent = '';
         var intro = el('div', 'supIntro', 'أرسل بلاغًا أو اقتراحًا للإدارة مباشرةً بدون أي حساب. الرسالة تصلنا باسم «مجهول»، ولا يُرسل اسمك أو موقعك.');
         body.appendChild(ch0());
+        body.appendChild(rateBox());
         body.appendChild(intro);
         var dv = el('div', 'supBox'); dv.appendChild(el('h5', '', 'جهازك'));
         var dn = el('div', 'supRow', 'رقم جهازك: …'), di = el('div', 'supRow'), cp = el('button', 'supLink', 'نسخ الرقم والمعرّف');

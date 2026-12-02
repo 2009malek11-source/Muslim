@@ -25,13 +25,11 @@
         { id: 'bg-16', name: 'الطواف عند الغروب', w: 1280, h: 714 },
         { id: 'bg-17', name: 'درب التبانة والجبال', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-18', name: 'المسجد النبوي', w: 1408, h: 768, ext: '.webp' },
-        { id: 'bg-19', name: 'زخرفة ذهبية', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-20', name: 'مطر على النافذة', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-21', name: 'الكعبة والحرم', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-22', name: 'جبال وضباب', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-23', name: 'حديقة هادئة', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-24', name: 'قمم الضباب', w: 1408, h: 768, ext: '.webp' },
-        { id: 'bg-25', name: 'زخرفة خضراء', w: 1280, h: 698, ext: '.webp' },
         { id: 'bg-26', name: 'غابة مضيئة', w: 1280, h: 698, ext: '.webp' },
         { id: 'bg-27', name: 'أمواج المحيط', w: 1408, h: 768, ext: '.webp' },
         { id: 'bg-28', name: 'كثبان الصحراء', w: 1408, h: 768, ext: '.webp' },
@@ -145,8 +143,8 @@
         function sel(id, v) { return '<select id="' + id + '"><option value="">بدون</option>' + IMAGES.map(function (m) { return '<option value="' + m.id + '"' + (m.id === v ? ' selected' : '') + '>' + m.name + '</option>'; }).join('') + '</select>'; }
         function rg(id, lab, min, max, v, u) { return '<label class="bgR"><span>' + lab + '</span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" value="' + v + '"><output id="' + id + 'V">' + v + u + '</output></label>'; }
         var S = st();
-        return '<div id="bgStudio" class="stgGroup open"><div class="stgRow"><div class="mini"><b>استوديو مظهر الموقع</b><br>اختر صورة من الأعلى ثم حرّك الأشرطة وسترى النتيجة فورًا. لا يُحفظ شيء حتى تضغط «تطبيق على الموقع».</div></div>' +
-            '<div id="bgPrev">هذه معاينة فقط — لم تُحفظ بعد.</div>' +
+        return '<div id="bgStudio" class="stgGroup open"><div class="stgRow"><div class="mini"><b>استوديو مظهر الموقع</b><br>اختر صورة من الأعلى ثم حرّك الأشرطة وسترى النتيجة فورًا. كل تغيير يُحفظ ويُطبَّق تلقائيًا.</div></div>' +
+            '<div id="bgPrev">✓ تم الحفظ تلقائيًا</div>' +
             rg('bgsDim', 'تفتيح الصورة (لتسهيل القراءة)', 0, 80, S.dim, '%') + rg('bgsBlur', 'تغبيش الصورة', 0, 20, S.blur, 'px') + rg('bgsGlass', 'وضوح البطاقات فوق الصورة', 25, 95, S.glass, '%') +
             '<label class="bgR"><span>صورة بطاقة الحديث</span>' + sel('bgsHad', S.hbg) + '<span></span></label>' + '<label class="bgR"><span>صورة بطاقة الذكر والدعاء</span>' + sel('bgsDhk', S.dbg) + '<span></span></label>' +
             '<details class="bgAdv"><summary>خيارات إضافية (اختيارية)</summary>' +
@@ -159,10 +157,19 @@
             '<label class="bgR"><span>صورة صفحة الأذكار</span>' + sel('bgsPa', (S.pg || {}).adhkar) + '<span></span></label>' +
             '<label class="bgR"><span>صورة صفحة مواقيت الصلاة</span>' + sel('bgsPp', (S.pg || {}).prayer) + '<span></span></label>' +
             '<label class="bgR" style="grid-template-columns:auto 1fr"><input type="checkbox" id="bgsRand"' + (S.rand ? ' checked' : '') + '><span>صورة عشوائية في كل مرة أفتح الموقع</span></label></details>' +
-            '<div class="bgAct"><button type="button" class="ok" id="bgsApply">تطبيق على الموقع</button><button type="button" id="bgsCancel">إلغاء المعاينة</button><button type="button" id="bgsReset">استعادة المظهر الأصلي</button></div></div>';
+            '<div class="bgAct"><button type="button" id="bgsReset">استعادة المظهر الأصلي</button></div></div>';
+    }
+    var cT = 0;
+    function commit() {   /* حفظ تلقائي: كل تغيير يُحفظ ويُطبَّق فورًا دون زر تطبيق */
+        clearTimeout(cT); cT = setTimeout(function () {
+            if (draft) { saved = draft; ls(STK, JSON.stringify(saved)); draft = null; }
+            if (draftBg !== undefined) { ls(KEY, draftBg || null); draftBg = undefined; }
+            var p = $('bgPrev'); if (p) { p.classList.add('on'); p.textContent = '✓ تم الحفظ تلقائيًا'; clearTimeout(p._t); p._t = setTimeout(function () { p.classList.remove('on'); }, 1600); }
+            applySite();
+        }, 220);
     }
     function bindStudio(root) {
-        function mark() { var p = $('bgPrev'); if (p) p.classList.add('on'); }
+        function mark() { commit(); }
         function setv(id, key, u) { var e = $(id); if (!e) return; e.addEventListener('input', function () { draft = draft || JSON.parse(JSON.stringify(saved)); draft[key] = +e.value; var o = $(id + 'V'); if (o) o.textContent = e.value + u; mark(); applySite(); }); }
         setv('bgsDim', 'dim', '%'); setv('bgsDimD', 'dimD', '%'); setv('bgsBlur', 'blur', 'px'); setv('bgsBr', 'br', '%'); setv('bgsGlass', 'glass', '%');
         function setS(id, fn) { var e = $(id); if (e) e.addEventListener('change', function () { draft = draft || JSON.parse(JSON.stringify(saved)); fn(e.value, e); mark(); applySite(); }); }
@@ -172,12 +179,6 @@
         var bx = $('bgsBtnX'); if (bx) bx.addEventListener('click', function () { draft = draft || JSON.parse(JSON.stringify(saved)); draft.btn = ''; mark(); applySite(); });
         var rn = $('bgsRand'); if (rn) rn.addEventListener('change', function () { draft = draft || JSON.parse(JSON.stringify(saved)); draft.rand = rn.checked ? 1 : 0; rndId = null; mark(); applySite(); });
         var tx = $('bgsTxt'); if (tx) tx.value = st().txt || ''; var rd = $('bgsRad'); if (rd) rd.value = st().rad === null ? '' : String(st().rad);
-        $('bgsApply').addEventListener('click', function () {
-            if (draft) { saved = draft; ls(STK, JSON.stringify(saved)); draft = null; }
-            if (draftBg !== undefined) { ls(KEY, draftBg || null); draftBg = undefined; }
-            $('bgPrev').classList.remove('on'); applySite(); if (window.showToast) window.showToast('تم تطبيق المظهر على الموقع');
-        });
-        $('bgsCancel').addEventListener('click', function () { draft = null; draftBg = undefined; $('bgPrev').classList.remove('on'); refreshStudio(); applySite(); });
         $('bgsReset').addEventListener('click', function () { draft = null; draftBg = undefined; ls(STK, null); ls(KEY, null); saved = readSt(); rndId = null; $('bgPrev').classList.remove('on'); refreshStudio(); applySite(); if (window.showToast) window.showToast('تمت استعادة المظهر الأصلي'); });
     }
     function refreshStudio() { var o = $('bgStudio'); if (!o) return; var n = document.createElement('div'); n.innerHTML = studioHtml(); o.parentNode.replaceChild(n.firstChild, o); bindStudio(); }
@@ -189,7 +190,7 @@
         d.innerHTML = '<summary><span class="ci">🖼️</span>الخلفية والمظهر الزجاجي<span class="cs">▾</span></summary><div class="stgCatBody"><div class="stgGroup open"><div class="stgRow"><div class="mini">اختر صورة لتصبح خلفية الموقع كله: يتحول الموقع إلى مظهر <b>زجاجي</b> وتظهر الصورة خلف الأزرار والبطاقات. تُحفظ على جهازك.</div></div><div class="bgGrid" id="bgGrid"><button type="button" class="bgOpt" data-id=""><div class="bgNone">بدون خلفية</div><b>افتراضي</b><small>—</small></button>' + IMAGES.map(function (m) { return optHtml(m, 'data-id'); }).join('') + '</div></div>' + studioHtml() + '</div>';
         var ref = $('stgcat-appearance'), host = set.querySelector('.stgCat');
         if (ref) ref.parentNode.insertBefore(d, ref.nextSibling); else if (host) host.parentNode.insertBefore(d, host); else set.appendChild(d);
-        d.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.bgOpt'); if (!b) return; draftBg = b.getAttribute('data-id') || ''; var p = $('bgPrev'); if (p) p.classList.add('on'); applySite(); });
+        d.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.bgOpt'); if (!b) return; draftBg = b.getAttribute('data-id') || ''; commit(); applySite(); });
         bindStudio(); wrapShow(); applySite(); return true;
     }
 

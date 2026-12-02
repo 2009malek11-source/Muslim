@@ -28,7 +28,7 @@
         var go = function () { location.replace(base() + 'index.html?v=' + encodeURIComponent(tag || Date.now())); };
         var ps = [];
         try { ps.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) { }
-        try { ps.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^muslim-shell-/.test(k); }).map(function (k) { return caches.delete(k); })); })); } catch (e) { }
+        try { ps.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('muslim-shell-' + (function () { try { return new URL('./', document.baseURI).pathname.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'root'; } catch (e) { return 'root'; } })() + '-') === 0; }).map(function (k) { return caches.delete(k); })); })); } catch (e) { }
         var done = false, fin = function () { if (!done) { done = true; go(); } };
         Promise.all(ps).then(fin, fin); setTimeout(fin, 2500);
     }
@@ -150,9 +150,11 @@
     function early() {
         legacyClean();
         if (busy || !window.fetch || navigator.onLine === false) return;
-        fetchVer(2800).then(function (v) {
+        window.__mChecking = true;   /* المقدمة (النقاط) تنتظر نتيجة الفحص عند ضعف الإنترنت */
+        fetchVer(6500).then(function (v) {
+            window.__mChecking = false;
             if (!newer(v)) return;
-            var inWindow = (window.performance && performance.now ? performance.now() : 0) < 3600;
+            var inWindow = !!$('v6Intro') || (window.performance && performance.now ? performance.now() : 0) < 3600;
             if (inWindow && allowed(v.b) && !playing() && !busy) { busy = true; note(v.b); reloadTo(v.b); }
             else pending(v);
         });

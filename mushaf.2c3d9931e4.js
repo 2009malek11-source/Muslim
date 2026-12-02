@@ -64,6 +64,7 @@ var IC = { x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
             '<div class="mpTopBar"><button class="mpBack" id="mpBack" aria-label="رجوع">' + IC.r + '</button><b id="mpTitle">القرآن الكريم</b><span class="mpTbBtns"><button class="mpGear" id="mpRepTop" aria-label="تكرار الآية أو الصفحة">↻</button><button class="mpGear" id="mpBm" aria-label="علامة على هذه الصفحة"></button><button class="mpGear" id="mpGear" aria-label="إعدادات المصحف">' + IC.gear + '</button></span></div>' +
             '<div class="mpNav"><button id="mpPrev" aria-label="الصفحة السابقة">' + IC.r + '</button><div class="mpPn"><input id="mpNum" type="number" min="1" max="604" inputmode="numeric" aria-label="رقم الصفحة"><span class="mini">/ 604</span></div><button id="mpNext" aria-label="الصفحة التالية">' + IC.l + '</button></div>' +
             '<div class="mpSel"><select id="mpSurah" aria-label="السورة"></select><select id="mpJuz" aria-label="الجزء"></select><button id="mpRead" aria-label="وضع القراءة">' + IC.full + '</button></div>' +
+            '<div class="mpSq"><input id="mpSq" type="search" autocomplete="off" placeholder="🔍 ابحث عن سورة بالاسم أو الرقم" aria-label="بحث عن سورة"><div class="mpSqRes" id="mpSqRes" hidden></div></div>' +
             '<div class="mpInfo" id="mpInfo" aria-live="polite"></div>' +
             '<div class="mpWrap"><div class="mpPage" id="mpPage"><div class="mpLoad">جارٍ تحميل الصفحة…</div></div></div>' +
             '<div class="mpSheet" id="mpSheet"><b id="mpSheetT"></b><button class="primary" id="mpPlay">استماع</button><button id="mpCopy">نسخ</button><button id="mpShare">مشاركة كصورة</button><button id="mpRep">تكرار الآية</button><button id="mpClose" aria-label="إغلاق">' + IC.x + '</button></div>' +
@@ -95,6 +96,22 @@ var IC = { x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
         $('mpNum').onchange = function () { go(parseInt(this.value, 10) || 1); };
         $('mpSurah').onchange = function () { var c = chapters && chapters.chapters[+this.value - 1]; if (c)
             go(c.pages[0]); };
+        (function () {
+            var AL = { 0: ['فاتحة الكتاب', 'أم الكتاب'], 16: ['بني اسرائيل'], 35: ['ياسين'], 66: ['تبارك'], 17: ['أصحاب الكهف'], 54: ['عروس القرآن'] }, inp = $('mpSq'), box = $('mpSqRes'), names = function () { return (typeof S !== 'undefined' && S && S.length) ? S : []; };
+            function pick(n) { var c = chapters && chapters.chapters && chapters.chapters[n - 1]; box.hidden = true; inp.value = ''; if (c) go(c.pages[0]); }
+            function run() {
+                var q = inp.value.trim(); if (!q) { box.hidden = true; box.innerHTML = ''; return; }
+                var N = names(), out = [];
+                if (/^\d+$/.test(q)) { var k = +q; if (k >= 1 && k <= 114) out = [k - 1]; }
+                if (!out.length && window.MSearch) out = window.MSearch.filter(N.map(function (x, i) { return i; }), q, function (i) { return [N[i]].concat(AL[i] || []); });
+                else if (!out.length) out = N.map(function (x, i) { return i; }).filter(function (i) { return N[i].indexOf(q) >= 0; });
+                box.innerHTML = out.slice(0, 8).map(function (i) { return '<button type="button" data-n="' + (i + 1) + '"><span class="mini">' + (i + 1) + '</span> ' + N[i] + '</button>'; }).join('') || '<div class="mini" style="padding:10px">لا توجد سورة بهذا الاسم</div>';
+                box.hidden = false;
+            }
+            var t = 0; inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(run, 120); });
+            inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var b = box.querySelector('button'); if (b) pick(+b.getAttribute('data-n')); } });
+            box.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-n]'); if (b) pick(+b.getAttribute('data-n')); });
+        })();
         $('mpJuz').onchange = function () { var p = JUZ_PAGES[+this.value]; if (p)
             go(p); };
         $('mpMinus').onclick = function () { var c = cfg(); c.scale = Math.max(.6, +(c.scale - .1).toFixed(2)); save(c); fit(); };
