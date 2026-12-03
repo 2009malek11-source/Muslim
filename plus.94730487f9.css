@@ -173,3 +173,9 @@ body.oled,body.oled .app{background:#000}
 .supStars{display:flex;gap:6px;direction:ltr;justify-content:center;margin:4px 0}
 .supStar{border:0;background:transparent;font-size:2rem;line-height:1;color:#c9a227;cursor:pointer;padding:2px 4px;transition:transform .15s}
 .supStar.on{text-shadow:0 0 12px rgba(212,175,55,.55)}.supStar:active{transform:scale(1.25)}
+
+/* v121: نجوم التقييم — المحدّدة تُملأ فعلًا، ومساحة لمس ≥44px */
+.supStar{min-width:46px;min-height:46px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;position:relative;z-index:1}
+.supStar .vi{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.6;pointer-events:none}
+.supStar.on .vi,.supStar .vi.vi-fill{fill:currentColor}
+.supStar:not(.on) .vi.vi-fill{fill:none}

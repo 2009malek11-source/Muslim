@@ -86,3 +86,21 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/* v121: لا حركات فوق المصحف أو النصوص — طبقة النجوم تظهر في الرئيسية فقط، وتُلغى التأثيرات داخل المصحف */
+(function () {
+    'use strict';
+    var st = document.createElement('style'); st.id = 'mtNoRead';
+    st.textContent = [
+        '#mushaf107 *,#mushaf107 *::before,#mushaf107 *::after{animation:none!important}',
+        '#mushaf107 .mtRv{opacity:1!important;transform:none!important}',
+        'html.mt #mushaf107 button:active,html.mt #mushaf107 .tile:active{transform:none}',
+        '#mushaf107 .mtRip{display:none!important}',
+        'html.mt .page[translate=no].active,html.mt #mushaf107.active,html.mt #hadith.active{animation:none!important}',
+        '.page[translate=no] .mtRv,#hadith .mtRv{opacity:1!important;transform:none!important;transition:none!important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+    function sync() { try { var a = document.getElementById('mtAmb'); if (!a) return; var p = document.querySelector('.page.active'); var home = !p || p.id === 'home'; a.style.visibility = (home && !document.body.classList.contains('mpReading')) ? '' : 'hidden'; } catch (e) { } }
+    setInterval(sync, 1200);
+    document.addEventListener('click', function () { setTimeout(sync, 150); }, true);
+})();

@@ -184,14 +184,25 @@
         if (!a || a.__ctlA) return; a.__ctlA = 1;
         a.addEventListener('playing', function () { try { if (LSG('muslim-stats-off') === '1') return; var l = audLabel(a); if (!l) return; if (aud && aud.el !== a) audFlush(false); aud = { el: a, l: l, t: Date.now(), s: String(cur).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'home' }; } catch (e) { } });
         ['pause', 'ended', 'emptied', 'abort'].forEach(function (k) { a.addEventListener(k, function () { if (aud && aud.el === a) audStop(); }); });
-        a.addEventListener('error', function () { try { var l = audLabel(a); if (l) errs.push({ s: cur, k: 'audio', m: ('تعذّر تشغيل: ' + l).slice(0, 160) }); } catch (e) { } });
+        a.addEventListener('error', function () { try {
+            var src = String(a.currentSrc || a.src || ''); if (!src || src.indexOf('data:') === 0 || src.indexOf('blob:') === 0 && !a.error) return;
+            var l = audLabel(a); if (!l) return;
+            /* لا نبلّغ إلا إن بقي الخطأ بعد محاولات الاستعادة الصامتة (٩ ثوانٍ) وكان الاتصال متاحًا */
+            setTimeout(function () { try { if (navigator.onLine === false) return; if (!a.error || !a.paused) return; if (String(a.currentSrc || a.src) !== src) return; errs.push({ s: cur, k: 'audio', m: ('تعذّر تشغيل: ' + l).slice(0, 160) }); } catch (e) { } }, 9000);
+        } catch (e) { } });
     }
     try { var opl = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { try { audHook(this); } catch (e) { } return opl.apply(this, arguments); }; } catch (e) { }
     document.addEventListener('play', function (e) { try { audHook(e.target); } catch (x) { } }, true);
     window.addEventListener('pagehide', function () { if (aud) audFlush(false); });
     window.addEventListener('error', function (e) { errs.push({ s: cur, k: 'js', m: (String(e.message || '').slice(0, 105) + (e.filename ? ' @' + String(e.filename).split('/').pop().split('?')[0].slice(0, 30) + ':' + (e.lineno || 0) + ':' + (e.colno || 0) : '')).slice(0, 160) }); });
-    window.addEventListener('error', function (e) { var t = e.target; if (t && t !== window && t.tagName && /^(SCRIPT|LINK|IMG|AUDIO|SOURCE)$/.test(t.tagName)) { var u = String(t.src || t.href || ''); try { u = new URL(u, location.href); u = u.host + u.pathname; } catch (x) { } errs.push({ s: cur, k: 'load', m: String(u).slice(0, 120) }); } }, true);
-    window.addEventListener('unhandledrejection', function (e) { errs.push({ s: cur, k: 'promise', m: String((e.reason && e.reason.message) || e.reason || '').slice(0, 160) }); });
+    window.addEventListener('error', function (e) { var t = e.target; if (t && t !== window && t.tagName && /^(SCRIPT|LINK|IMG)$/.test(t.tagName)) {
+        var raw = String(t.src || t.href || ''); if (!raw || raw.indexOf('data:') === 0) return; var u = raw; try { u = new URL(raw, location.href); u = u.host + u.pathname; } catch (x) { }
+        /* الصور تُعاد محاولتها صامتًا (resilience)، ولا يُبلَّغ إلا إن بقيت فاشلة بعد ٨ ثوانٍ والاتصال متاح */
+        setTimeout(function () { try { if (navigator.onLine === false) return; if (t.tagName === 'IMG' && t.complete && t.naturalWidth > 0) return; errs.push({ s: cur, k: 'load', m: String(u).slice(0, 120) }); } catch (x) { } }, 8000);
+    } }, true);
+    window.addEventListener('unhandledrejection', function (e) { var m = String((e.reason && e.reason.message) || e.reason || '');
+        if (/^(Load failed|Failed to fetch|NetworkError|The network connection was lost|The Internet connection appears to be offline|Network request failed|The operation was aborted|The user aborted|signal is aborted|timeout|AbortError)/i.test(m) || (e.reason && e.reason.name === 'AbortError')) return;   /* انقطاع شبكة عابر لا خلل برمجي */
+        errs.push({ s: cur, k: 'promise', m: m.slice(0, 160) }); });
     window.addEventListener('pagehide', function () { send('end', true); });
     document.addEventListener('visibilitychange', function () { lastTick = Date.now(); });
     window.addEventListener('online', load);

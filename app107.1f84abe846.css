@@ -466,3 +466,7 @@ a.v103Go{display:inline-block;text-decoration:none}
 .mpSH b{font-size:calc(var(--mpLh,40px)*.5);line-height:1;font-weight:700;white-space:nowrap}
 .mpSH i{font-style:normal;min-width:calc(var(--mpLh,40px)*.55);height:calc(var(--mpLh,40px)*.55);display:grid;place-items:center;font-size:calc(var(--mpLh,40px)*.3);border:1.5px solid var(--gold);border-radius:50%;line-height:1}
 .mpSH i:empty{border-color:transparent}
+
+/* v121: لوحة إعدادات المصحف أعلى قليلًا (لا تلتصق بأسفل الشاشة) */
+.mpSet{align-items:center;padding:0 10px 7dvh;box-sizing:border-box}
+.mpSetIn{max-height:76dvh;border-radius:22px;padding-bottom:18px}

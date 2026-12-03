@@ -23,8 +23,27 @@
         e.textContent = t; e.className = 'on';
     }
     /* يحذف الخدمة وكاشات الواجهة فقط ثم يفتح العنوان الفريد */
+    /* لا نحذف شيئًا قبل التأكد أن النسخة الجديدة وصلت فعلًا (3 محاولات)؛ وإن لم تصل يبقى التطبيق كما هو ونعيد المحاولة لاحقًا */
+    function verifyNew(tag) {
+        var n = 0;
+        return new Promise(function (res) {
+            (function t() {
+                n++;
+                var ac = window.AbortController ? new AbortController() : null, to = ac ? setTimeout(function () { ac.abort(); }, 12000 + n * 6000) : 0;
+                fetch(base() + 'index.html?v=' + encodeURIComponent(tag || Date.now()), { cache: 'no-store', signal: ac ? ac.signal : undefined })
+                    .then(function (r) { clearTimeout(to); return r.ok ? r.text() : ''; }).catch(function () { clearTimeout(to); return ''; })
+                    .then(function (h) { if (h && h.length > 5000) return res(true); if (n >= 3) return res(false); setTimeout(t, 1200 * n); });
+            })();
+        });
+    }
     function reloadTo(tag) {
         if (window.__mReloading) return; window.__mReloading = 1;
+        verifyNew(tag).then(function (ok) {
+            if (!ok) { window.__mReloading = 0; busy = false; toast('لم يكتمل تنزيل التحديث (الاتصال ضعيف) — نكمله لاحقًا، والنسخة الحالية تعمل.'); setTimeout(function () { var e = $('updToast'); if (e) e.className = ''; }, 5000); return; }
+            doReload(tag);
+        });
+    }
+    function doReload(tag) {
         var go = function () { location.replace(base() + 'index.html?v=' + encodeURIComponent(tag || Date.now())); };
         var ps = [];
         try { ps.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) { }
@@ -36,7 +55,7 @@
         try {
             var s = JSON.parse(localStorage.getItem(KEY) || '{}');
             if (s.b !== b) return true;
-            return (s.n || 0) < 2 && Date.now() - (s.ts || 0) > 600000;
+            return (s.n || 0) < 6 && Date.now() - (s.ts || 0) > 120000;
         } catch (e) { return true; }
     }
     function note(b) {
@@ -88,14 +107,32 @@
     var waitingSW = null, shownFor = '', accepted = false, later = 0, trackedReg = null, pendTimer = 0;
     function track(reg) {
         if (!reg || trackedReg === reg) return; trackedReg = reg;
-        if (reg.waiting && navigator.serviceWorker.controller) { waitingSW = reg.waiting; showNotice(); }
+        if (reg.waiting && navigator.serviceWorker.controller) { waitingSW = reg.waiting; showNotice(); setTimeout(function () { if (performance.now() < 15000) autoSwap(); }, 1500); }
         reg.addEventListener('updatefound', function () {
             var w = reg.installing; if (!w) return;
             w.addEventListener('statechange', function () {
-                if (w.state === 'installed' && navigator.serviceWorker.controller) { waitingSW = reg.waiting || w; showNotice(); }
+                if (w.state === 'installed' && navigator.serviceWorker.controller) { waitingSW = reg.waiting || w; showNotice(); if (document.hidden) autoSwap(); }
             });
         });
     }
+    /* التبديل التلقائي: النسخة الجديدة جاهزة (waiting) → تُفعَّل عند ابتعاد المستخدم أو عند الفتح، دون مقاطعة صوت */
+    var swapped = false;
+    function autoSwap() {
+        if (!waitingSW || swapped || playing()) return;
+        swapped = true;
+        try {
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (accepted) return;
+                if (document.hidden) { try { sessionStorage.setItem('muslim-upd-onshow', '1'); } catch (e) { } }
+                else if (!playing() && reloadGuard()) location.reload();
+            });
+            waitingSW.postMessage({ type: 'skip-waiting' });
+        } catch (e) { swapped = false; }
+    }
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { autoSwap(); return; }
+        try { if (sessionStorage.getItem('muslim-upd-onshow') === '1') { sessionStorage.removeItem('muslim-upd-onshow'); if (!playing() && reloadGuard()) location.reload(); } } catch (e) { }
+    });
     function swUpdate() {
         try {
             if (!navigator.serviceWorker || navigator.onLine === false) return;
