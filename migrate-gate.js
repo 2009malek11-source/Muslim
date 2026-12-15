@@ -45,6 +45,28 @@
   }
   function link(code) { return TARGET + SEARCH + '#mv=' + code; }
 
+  var standalone = false;
+  try { standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { }
+  var UA = navigator.userAgent || '';
+  var IOS = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  function nav(u) { if (typeof window.__mvNav === 'function') return window.__mvNav(u); location.href = u; }
+  /* من التطبيق المثبّت: نفتح متصفح الجهاز نفسه لا نافذة داخل المسلم (محاولة؛ ويبقى الرابط العادي احتياطًا) */
+  function openExternal(c) {
+    var hashUrl = link(c);
+    if (!standalone) { nav(hashUrl); return; }
+    var qUrl = TARGET + (SEARCH ? SEARCH + '&' : '?') + 'mv=' + c;
+    if (/Android/i.test(UA) && qUrl.length < 3000) {
+      nav('intent://' + qUrl.replace(/^https:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(hashUrl) + ';end');
+      return;
+    }
+    if (IOS) {
+      var t = setTimeout(function () { try { if (!window.open(hashUrl, '_blank', 'noopener')) nav(hashUrl); } catch (e) { nav(hashUrl); } }, 1500);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(t); });
+      nav('x-safari-' + hashUrl);
+      return;
+    }
+    try { if (!window.open(hashUrl, '_blank', 'noopener')) nav(hashUrl); } catch (e) { nav(hashUrl); }
+  }
   var code = null, busy = null;
   function ready() { return busy || (busy = makeCode().then(function (c) { code = c; return c; })); }
 
@@ -55,7 +77,8 @@
     g.innerHTML = '<div style="max-width:440px;width:100%;text-align:center">' +
       '<div style="font-size:54px;line-height:1">🕌</div>' +
       '<h1 style="margin:14px 0 8px;font-size:1.5em">انتقل موقع «المسلم» إلى «محرابي»</h1>' +
-      '<p style="margin:0 0 18px;opacity:.85;line-height:1.9">توقّف هذا الموقع عن العمل، وكل الميزات صارت في محرابي بتحديثات أحدث. اضغط الزر وستنتقل معك إعداداتك ومفضلتك وتقدّمك.</p>' +
+      '<p style="margin:0 0 10px;line-height:1.9">السلام عليكم ورحمة الله وبركاته،</p>' +
+      '<p style="margin:0 0 18px;opacity:.9;line-height:1.9">نعتذر عن هذا الانقطاع المفاجئ في موقع «المسلم». انتقلنا إلى «محرابي» لنقدّم لكم تجربة أفضل وأكثر استقرارًا، وبياناتكم محفوظة وتنتقل معكم. جزاكم الله خيرًا على صبركم وثقتكم.</p>' +
       '<a id="mvGo" href="#" style="display:block;background:#c9a24a;color:#1a1a1a;font-weight:700;border-radius:14px;padding:14px;text-decoration:none;font-size:1.1em">الانتقال إلى محرابي</a>' +
       '<button id="mvCopy" type="button" style="margin-top:12px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:10px 14px;font:inherit;width:100%">نسخ كود الانتقال (للتطبيق المثبّت على الهاتف)</button>' +
       '<p id="mvNote" style="margin:14px 0 0;font-size:.85em;opacity:.7;line-height:1.8">إن كنت تستخدم «المسلم» كتطبيق مثبّت: انسخ الكود، ثم افتح محرابي وادخل الإعدادات ← «البيانات والنسخ» ← «استيراد من موقع المسلم القديم» والصقه.</p></div>';
@@ -67,8 +90,8 @@
     go.href = TARGET + SEARCH; /* احتياط قبل جاهزية الكود */
     ready().then(function (c) { go.href = link(c); }).catch(function () { });
     go.addEventListener('click', function (e) {
-      if (code) return; e.preventDefault();
-      ready().then(function (c) { location.href = link(c); }).catch(function () { location.href = TARGET; });
+      e.preventDefault();
+      ready().then(function (c) { openExternal(c); }).catch(function () { nav(TARGET); });
     });
     cp.addEventListener('click', function () {
       ready().then(function (c) {
